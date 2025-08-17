@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clasificador MDR (UE 2017/745) - Dispositivos Médicos</title>
+  <style>
+    :root {
+      --primary: #0056b3;
+      --secondary: #6c757d;
+      --success: #28a745;
+      --danger: #dc3545;
+      --warning: #ffc107;
+      --info: #17a2b8;
+      --light: #f8f9fa;
+      --dark: #343a40;
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 20px;
+      line-height: 1.6;
+      background-color: #f4f7f9;
+      color: #333;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      background-color: #fff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+    h1, h2, h3 { color: var(--primary); margin-top: 0; }
+    h1 { text-align: center; margin-bottom: 20px; font-size: 2rem; border-bottom: 2px solid var(--primary); padding-bottom: 10px; }
+    h2 { font-size: 1.25rem; margin-bottom: 15px; }
+    .intro { background-color: #e9f5ff; padding: 15px; border-left: 5px solid var(--primary); margin-bottom: 20px; border-radius: 6px; }
+    .question { background-color: #f8f9fa; padding: 20px; border-left: 5px solid var(--secondary); margin: 18px 0; border-radius: 6px; transition: box-shadow .2s ease; }
+    .question:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .question p { font-weight: 600; margin-bottom: 12px; font-size: 1.05rem; }
+    .answer-group { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .answer-btn { padding: 10px 18px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; transition: transform .15s ease, filter .15s ease; min-width: 110px; text-align: center; }
+    .yes-btn { background-color: var(--success); color: #fff; }
+    .no-btn { background-color: var(--danger); color: #fff; }
+    .neutral-btn { background-color: var(--secondary); color: #fff; }
+    .ghost-btn { background: transparent; border: 1px solid var(--secondary); color: var(--secondary); }
+    .answer-btn:hover { transform: translateY(-2px); filter: brightness(0.95); }
+    .example { font-size: .9rem; color: var(--secondary); margin-top: 8px; font-style: italic; }
+    .hidden { display: none; }
+    .result { margin: 26px 0; padding: 22px; border-radius: 8px; font-size: 1.05rem; animation: fadeIn .35s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .class-I { background-color: #d1e7dd; border: 2px solid var(--success); color: #0f5132; }
+    .class-Is, .class-Im, .class-Ir { background-color: #cfe2ff; border: 2px solid var(--primary); color: #084298; }
+    .class-IIa { background-color: #fff3cd; border: 2px solid var(--warning); color: #664d03; }
+    .class-IIb { background-color: #f8d7da; border: 2px solid #dc3545; color: #842029; }
+    .class-III { background-color: #f5c6cb; border: 2px solid #dc3545; color: #842029; font-weight: bold; }
+    .pill { display: inline-block; padding: 4px 8px; border-radius: 999px; border: 1px solid #ccc; margin: 2px 6px 0 0; font-size: .85rem; }
+    .progress-container { width: 100%; background-color: #e9ecef; border-radius: 5px; margin: 20px 0; height: 10px; }
+    .progress-bar { height: 100%; border-radius: 5px; background-color: var(--primary); width: 0%; transition: width .4s ease; }
+    .footer { margin-top: 26px; font-size: .85rem; text-align: center; color: var(--secondary); border-top: 1px solid #dee2e6; padding-top: 16px; }
+    .footer a { color: var(--primary); text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+    .back-btn { background-color: var(--secondary); color: #fff; }
+    .reset-btn { background-color: var(--danger); color: #fff; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    @media (max-width: 768px){ .container{ padding: 15px; } .answer-group{ flex-direction: column; } .answer-btn{ width: 100%; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Clasificador de Dispositivos Médicos</h1>
+    <h2>Reglamento (UE) 2017/745 (MDR) - Anexo VIII</h2>
+
+    <div class="intro">
+      <p>Asistente que guía la clasificación de dispositivos según el MDR (UE) 2017/745. Responda preguntas para determinar la clase de riesgo.</p>
+    </div>
+
+    <div class="progress-container"><div class="progress-bar" id="progressBar"></div></div>
+
+    <!-- Q1: Invasivo -->
+    <div id="q1" class="question">
+      <p><strong>Regla 1:</strong> ¿El dispositivo es invasivo (penetra en el cuerpo a través de la superficie corporal o un orificio)?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showNext('q2_invasive')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q2_non_invasive')">No</button>
+      </div>
+      <div class="example">Ej.: una aguja es invasiva; una venda no lo es.</div>
+    </div>
+
+    <!-- Flujo: Invasivo -->
+    <div id="q2_invasive" class="question hidden">
+      <p><strong>Regla 5/6:</strong> ¿Está destinado a usarse en un orificio corporal (distinto de estoma quirúrgico) o en una herida quirúrgica?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showNext('q3_surgical')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q3_other_invasive')">No</button>
+      </div>
+      <div class="example">Ej.: catéter urinario (sí); implante ortopédico (no).</div>
+    </div>
+
+    <div id="q3_surgical" class="question hidden">
+      <p><strong>Regla 6:</strong> ¿Uso temporal (&lt; 60 min)?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('IIa', 'Dispositivo de Clase IIa. Ej.: instrumental quirúrgico de uso temporal, catéter urinario temporal.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q4_duration')">No</button>
+      </div>
+    </div>
+
+    <div id="q4_duration" class="question hidden">
+      <p><strong>Regla 6:</strong> ¿Uso a corto plazo (60 min–30 días)?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('IIa', 'Dispositivo de Clase IIa. Ej.: catéter venoso central de corto plazo.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showResult('IIb', 'Dispositivo de Clase IIb. Ej.: implantes de uso prolongado (&gt;30 días).')">No</button>
+      </div>
+    </div>
+
+    <div id="q3_other_invasive" class="question hidden">
+      <p><strong>Regla 8/9:</strong> ¿Es implantable y/o activo (depende de una fuente de energía)?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('III', 'Dispositivo de Clase III si es activo implantable o en contacto con el corazón/SNC. Ej.: marcapasos, bombas implantables.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q4_active')">No</button>
+      </div>
+    </div>
+
+    <div id="q4_active" class="question hidden">
+      <p><strong>Regla 8/9:</strong> ¿Está en contacto con el corazón, el sistema circulatorio central o el sistema nervioso central?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('III', 'Dispositivo de Clase III. Ej.: válvulas cardíacas, stents coronarios, implantes cerebrales.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q5_medicinal')">No</button>
+      </div>
+    </div>
+
+    <div id="q5_medicinal" class="question hidden">
+      <p><strong>Regla 14:</strong> ¿Incorpora como parte integral una sustancia que, usada separadamente, sería un medicamento y tiene acción accesoria?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('III', 'Dispositivo de Clase III. Ej.: stent farmacoactivo, apósitos con sustancia medicinal de acción accesoria.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q6_energy')">No</button>
+      </div>
+    </div>
+
+    <div id="q6_energy" class="question hidden">
+      <p><strong>Regla 9/10:</strong> ¿Administra/intercambia energía (incl. radiación, calor, electricidad) de forma potencialmente peligrosa?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('IIb', 'Dispositivo de Clase IIb. Ej.: equipos de electrocirugía, láseres médicos.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showResult('IIb', 'Dispositivo de Clase IIb (implante no activo). Ej.: implantes ortopédicos no activos.')">No</button>
+      </div>
+      <div class="example">Nota: la mayoría de implantes no activos (p. ej., tornillos/placas ortopédicas) son IIb (Regla 8).</div>
+    </div>
+
+    <!-- Flujo: No invasivo -->
+    <div id="q2_non_invasive" class="question hidden">
+      <p><strong>Regla 2:</strong> ¿Canaliza/almacena sangre, líquidos corporales o gases para posterior infusión/administración?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('IIa', 'Dispositivo de Clase IIa. Ej.: bolsas de sangre, sistemas de infusión IV.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q3_non_invasive_next')">No</button>
+      </div>
+    </div>
+
+    <div id="q3_non_invasive_next" class="question hidden">
+      <p><strong>Regla 3:</strong> ¿Modifica la composición biológica/química de sangre o de otros líquidos corporales para posterior administración?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('IIb', 'Dispositivo de Clase IIb. Ej.: filtros de diálisis, equipos de aféresis.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q4_contact')">No</button>
+      </div>
+    </div>
+
+    <div id="q4_contact" class="question hidden">
+      <p><strong>Regla 4/10:</strong> ¿Está en contacto con piel lesionada (heridas, quemaduras) con función de barrera/curación?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('IIa', 'Dispositivo de Clase IIa. Ej.: apósitos avanzados para heridas, vendajes para quemaduras.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q5_software')">No</button>
+      </div>
+    </div>
+
+    <!-- Software -->
+    <div id="q5_software" class="question hidden">
+      <p><strong>Regla 11 (software):</strong> ¿Es software médico destinado a proporcionar información para decisiones diagnósticas o terapéuticas?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showNext('q5_sw_risk')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q6_measurement')">No</button>
+      </div>
+      <div class="example">Ej.: software de análisis de imágenes o de cálculo de dosis.</div>
+    </div>
+
+    <div id="q5_sw_risk" class="question hidden">
+      <p><strong>Regla 11 (software) – gravedad:</strong> ¿Podría una decisión errónea derivada del software causar <u>muerte o deterioro irreversible</u> del estado de salud del paciente?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('III', 'Software Clase III (riesgo máximo). Ej.: software que guía tratamiento crítico donde un error puede causar muerte o daño irreversible).')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q5_sw_serious')">No</button>
+      </div>
+    </div>
+
+    <div id="q5_sw_serious" class="question hidden">
+      <p><strong>Regla 11 (software) – daño serio:</strong> ¿Podría una decisión errónea causar <u>deterioro grave</u> del estado de salud o requerir intervención quirúrgica?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('IIb', 'Software Clase IIb. Ej.: soporte a decisiones donde un error puede llevar a daño serio o cirugía.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showResult('IIa', 'Software Clase IIa. Ej.: soporte diagnóstico/terapéutico donde un error no causa daño serio.')">No</button>
+      </div>
+    </div>
+
+    <div id="q6_measurement" class="question hidden">
+      <p><strong>Regla 10/12:</strong> ¿Mide parámetros fisiológicos de forma cuantitativa/precisa o monitoriza funciones vitales?</p>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="showResult('IIa', 'Dispositivo de Clase IIa. Ej.: glucómetros, monitores de presión arterial, pulsoxímetros.')">Sí</button>
+        <button class="answer-btn no-btn" onclick="showNext('q7_classI_refine')">No</button>
+      </div>
+    </div>
+
+    <!-- Refinamiento Clase I: Is / Im / Ir -->
+    <div id="q7_classI_refine" class="question hidden">
+      <p><strong>Posible Clase I:</strong> Para precisar, indique si aplica alguna de las siguientes características (pueden ser varias):</p>
+      <div class="grid-2">
+        <div>
+          <p>¿Se comercializa en condición <u>estéril</u>?</p>
+          <div class="answer-group">
+            <button class="answer-btn neutral-btn" onclick="togglePill('Is')">Marcar Is</button>
+          </div>
+        </div>
+        <div>
+          <p>¿Tiene <u>función de medición</u> (no activa) relevante para seguridad?</p>
+          <div class="answer-group">
+            <button class="answer-btn neutral-btn" onclick="togglePill('Im')">Marcar Im</button>
+          </div>
+        </div>
+        <div>
+          <p>¿Es <u>instrumental quirúrgico reutilizable</u>?</p>
+          <div class="answer-group">
+            <button class="answer-btn neutral-btn" onclick="togglePill('Ir')">Marcar Ir</button>
+          </div>
+        </div>
+      </div>
+      <div class="answer-group">
+        <button class="answer-btn yes-btn" onclick="finalizeClassI()">Continuar</button>
+        <button class="answer-btn ghost-btn" onclick="showResult('I', 'Dispositivo de Clase I. Ej.: vendajes no estériles, sillas de ruedas manuales.')">Omitir (I)</button>
+      </div>
+      <div class="example">Ej.: vendas estériles → I<span class="pill">Is</span>; regla/calibrador no activo de medición → I<span class="pill">Im</span>; pinzas quirúrgicas reutilizables → I<span class="pill">Ir</span>.</div>
+      <div id="pillPreview" style="margin-top:8px"></div>
+    </div>
+
+    <!-- Resultado -->
+    <div id="result" class="result hidden">
+      <h2>Resultado de la Clasificación</h2>
+      <div id="resultText"></div>
+      <div id="badges"></div>
+      <div id="additionalInfo" style="margin-top: 12px; text-align: left;"></div>
+      <div class="answer-group" style="margin-top: 14px;">
+        <button class="answer-btn back-btn" onclick="goBack()">Volver atrás</button>
+        <button class="answer-btn reset-btn" onclick="resetQuiz()">Reiniciar</button>
+      </div>
+    </div>
+
+    <div class="footer">
+      <p>Basado en el <a href="https://eur-lex.europa.eu/eli/reg/2017/745" target="_blank" rel="noreferrer noopener">Reglamento (UE) 2017/745</a> (MDR) - Anexo VIII (Reglas de clasificación).</p>
+      <p>Herramienta informativa. Para una clasificación oficial, consulte con su organismo notificado.</p>
+    </div>
+  </div>
+
+  <script>
+    let currentQuestion = 'q1';
+    const questionHistory = [];
+
+    // Estado para sufijos de Clase I
+    const classISuffix = { Is: false, Im: false, Ir: false };
+
+    function showNext(nextId){
+      document.getElementById(currentQuestion).classList.add('hidden');
+      document.getElementById(nextId).classList.remove('hidden');
+      questionHistory.push(currentQuestion);
+      currentQuestion = nextId;
+      updateProgress();
+    }
+
+    function showResult(className, text){
+      document.getElementById(currentQuestion).classList.add('hidden');
+      const resultDiv = document.getElementById('result');
+      const resultText = document.getElementById('resultText');
+      const additionalInfo = document.getElementById('additionalInfo');
+      const badges = document.getElementById('badges');
+
+      // reset badges
+      badges.innerHTML = '';
+
+      resultDiv.className = 'result class-' + className;
+      resultText.innerHTML = '<p>' + text + '</p>';
+
+      let info = '';
+      switch(className){
+        case 'I':
+          info = '<p><strong>Procedimientos Clase I:</strong> Autocertificación (sin organismo notificado), excepto si es Is, Im y/o Ir, donde el organismo notificado interviene en ese aspecto.</p>';
+          break;
+        case 'Is':
+        case 'Im':
+        case 'Ir':
+          info = '<p><strong>Clase I con características especiales:</strong> Requiere intervención de organismo notificado para la característica marcada (esterilidad, medición y/o reutilizable quirúrgico).</p>';
+          break;
+        case 'IIa':
+          info = '<p><strong>Procedimientos Clase IIa:</strong> Evaluación de conformidad por organismo notificado, revisión técnica del expediente.</p>';
+          break;
+        case 'IIb':
+          info = '<p><strong>Procedimientos Clase IIb:</strong> Evaluación más estricta por organismo notificado; puede requerir examen de tipo.</p>';
+          break;
+        case 'III':
+          info = '<p><strong>Procedimientos Clase III:</strong> Evaluación completa (incl. revisión de diseño, evidencia clínica robusta y seguimiento poscomercialización reforzado).</p>';
+          break;
+      }
+      additionalInfo.innerHTML = info;
+
+      resultDiv.classList.remove('hidden');
+      updateProgress(100);
+    }
+
+    function goBack(){
+      if(questionHistory.length > 0){
+        document.getElementById(currentQuestion).classList.add('hidden');
+        currentQuestion = questionHistory.pop();
+        document.getElementById(currentQuestion).classList.remove('hidden');
+        updateProgress();
+      }
+    }
+
+    function resetQuiz(){
+      document.getElementById('result').classList.add('hidden');
+      document.getElementById(currentQuestion).classList.add('hidden');
+      currentQuestion = 'q1';
+      questionHistory.length = 0;
+      classISuffix.Is = classISuffix.Im = classISuffix.Ir = false;
+      document.getElementById('pillPreview').innerHTML = '';
+      document.getElementById(currentQuestion).classList.remove('hidden');
+      updateProgress(5);
+    }
+
+    function updateProgress(percent){
+      const bar = document.getElementById('progressBar');
+      if(percent !== undefined){ bar.style.width = percent + '%'; return; }
+      let progress = 0;
+      switch(currentQuestion){
+        case 'q1': progress = 5; break;
+        case 'q2_invasive':
+        case 'q2_non_invasive': progress = 20; break;
+        case 'q3_surgical':
+        case 'q3_other_invasive':
+        case 'q3_non_invasive_next': progress = 40; break;
+        case 'q4_duration':
+        case 'q4_active':
+        case 'q4_contact': progress = 60; break;
+        case 'q5_medicinal':
+        case 'q5_software':
+        case 'q5_sw_risk':
+        case 'q5_sw_serious': progress = 75; break;
+        case 'q6_energy':
+        case 'q6_measurement': progress = 90; break;
+        case 'q7_classI_refine': progress = 95; break;
+      }
+      bar.style.width = progress + '%';
+    }
+
+    // --- Clase I: sufijos ---
+    function togglePill(type){
+      classISuffix[type] = !classISuffix[type];
+      renderPills();
+    }
+    function renderPills(){
+      const preview = document.getElementById('pillPreview');
+      const active = Object.entries(classISuffix).filter(([,v]) => v).map(([k]) => k);
+      if(active.length === 0){ preview.innerHTML = ''; return; }
+      preview.innerHTML = '<div>Seleccionado: ' + active.map(k => '<span class="pill">' + k + '</span>').join(' ') + '</div>';
+    }
+    function finalizeClassI(){
+      const active = Object.entries(classISuffix).filter(([,v]) => v).map(([k]) => k);
+      if(active.length === 0){
+        showResult('I', 'Dispositivo de Clase I. Ej.: vendajes no estériles, sillas de ruedas manuales.');
+        return;
+      }
+      // Mostrar Clase I + insignias
+      document.getElementById(currentQuestion).classList.add('hidden');
+      const resultDiv = document.getElementById('result');
+      const resultText = document.getElementById('resultText');
+      const badges = document.getElementById('badges');
+      const additionalInfo = document.getElementById('additionalInfo');
+
+      resultDiv.className = 'result class-I';
+      resultText.innerHTML = '<p>Dispositivo de <strong>Clase I</strong> con características especiales:</p>';
+      badges.innerHTML = active.map(k => '<span class="pill">' + k + '</span>').join(' ');
+      additionalInfo.innerHTML = '<p><strong>Procedimientos Clase I (Is/Im/Ir):</strong> Requiere intervención de organismo notificado para la(s) característica(s) marcada(s) (esterilidad, medición y/o reutilizable quirúrgico). El resto se autocertifica.</p>';
+
+      resultDiv.classList.remove('hidden');
+      updateProgress(100);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => updateProgress(5));
+  </script>
+</body>
+</html>
